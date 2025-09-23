@@ -8,8 +8,6 @@ import Dragger from 'antd/es/upload/Dragger';
 import PropTypes from 'prop-types';
 import { useEffect, useState } from 'react';
 import { MapPicker, Select } from './input';
-import { debounce } from 'lodash';
-import { useAuth } from '@/hooks';
 
 /**
  * @param {{
@@ -18,10 +16,8 @@ import { useAuth } from '@/hooks';
  * @returns
  */
 export default function CrudModal({ isModalOpen, data: initialData, close, title, formFields, onSubmit, onChange = () => {}, type = CrudModalType.SHOW, isLoading, ...props }) {
-  const { token } = useAuth();
   const [form] = Form.useForm();
   const [realtimeData, setRealtimeData] = useState(initialData);
-  const [searchOptions, setSearchOptions] = useState(null);
 
   useEffect(() => {
     if (isModalOpen) {
@@ -38,27 +34,6 @@ export default function CrudModal({ isModalOpen, data: initialData, close, title
   const handleValuesChange = (changedValue) => {
     setRealtimeData((prevData) => ({ ...prevData, ...changedValue }));
   };
-
-  const handleSearch = debounce(async (value, field) => {
-    if (!value.trim()) {
-      setSearchOptions([]);
-      return;
-    }
-
-    if (field.fetchOptions) {
-      const data = await field.fetchOptions({ token: token, search: value });
-      setSearchOptions(
-        data.data.map(
-          field.mapOptions
-            ? field.mapOptions
-            : (item) => ({
-                label: item.name,
-                value: item.id
-              })
-        )
-      );
-    }
-  }, 500);
 
   useEffect(() => {
     if (isModalOpen) {
@@ -103,9 +78,6 @@ export default function CrudModal({ isModalOpen, data: initialData, close, title
       case InputType.SELECT:
         return <Select {...field} />;
 
-      case InputType.SELECT_FETCH:
-        return <Select showSearch placeholder={`Cari ${field.label}`} filterOption={false} onSearch={(value) => handleSearch(value, field)} options={searchOptions} />;
-
       case InputType.SELECT_LOGO:
         return (
           <div className="grid grid-cols-12 gap-3">
@@ -128,14 +100,15 @@ export default function CrudModal({ isModalOpen, data: initialData, close, title
   };
 
   return (
-    <Modal title={type !== CrudModalType.CONFIRM_DELETE ? title : ''} open={isModalOpen} onClose={close} onCancel={close} footer={null} {...props}>
-      {type === CrudModalType.CONFIRM_DELETE ? (
-        <div className="flex flex-col items-center justify-center gap-y-4">
+    <Modal title={![CrudModalType.CONFIRM_DELETE, CrudModalType.DELETE].includes(type) ? title : ''} open={isModalOpen} onClose={close} onCancel={close} footer={null} {...props}>
+      {type === CrudModalType.CONFIRM_DELETE || type === CrudModalType.DELETE ? (
+        <div className="flex flex-col items-center justify-center gap-y-2 py-4">
           <DeleteOutlined style={{ fontSize: '32px' }} />
           <p>{title}</p>
+          <small className="mb-4 max-w-xs text-center">Data yang Anda hapus tidak dapat dipulihkan. Penghapusan ini juga akan berdampak pada data lain yang terkait.</small>
           <div className="flex items-center gap-x-2">
             <Button type="default" onClick={close}>
-              Tidak
+              Batal
             </Button>
             <Button danger type="primary" onClick={onSubmit} loading={isLoading}>
               Ya Hapus
